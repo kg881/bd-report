@@ -301,7 +301,7 @@
   <!-- ACTIONS -->
   <div class="card">
     <div class="actions">
-      <button class="btn-pdf" onclick="window.print()">⬇ Скачать PDF</button>
+      <button class="btn-pdf" onclick="printReport()">⬇ Скачать PDF</button>
       <button class="btn-clear" onclick="clearAll()">🗑 Очистить всё</button>
     </div>
   </div>
@@ -487,6 +487,86 @@
   document.head.appendChild(style);
 
   render();
+
+  function printReport() {
+    const now = new Date();
+    const period = now.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+
+    const total    = deals.length;
+    const invoices = deals.filter(d => d.stage === 'invoice').reduce((s,d) => s+d.amount, 0);
+    const closed   = deals.filter(d => d.stage === 'closed').reduce((s,d) => s+d.amount, 0);
+
+    const stageLabels = { active:'Активная', objection:'Возражение', trial:'Триал', invoice:'Счёт', closed:'Закрыта' };
+
+    const rows = deals.slice().reverse().map(d => `
+      <tr>
+        <td>${esc(d.client)}</td>
+        <td>${esc(d.manager || '—')}</td>
+        <td style="font-weight:700">$${new Intl.NumberFormat('en-US').format(d.amount)}</td>
+        <td>${stageLabels[d.stage]}</td>
+      </tr>`).join('');
+
+    const counts = STAGES.map(s => deals.filter(d => d.stage === s.key).length);
+    const convItems = STAGES.map((s, i) => {
+      const pct = i > 0 && counts[i-1] > 0 ? Math.round(counts[i]/counts[i-1]*100)+'%' : '';
+      return `<div class="ci"><div class="ci-name">${s.label}</div><div class="ci-val">${counts[i]}</div>${pct ? `<div class="ci-pct">${pct}</div>` : ''}</div>`;
+    }).join('<div class="ci-arrow">→</div>');
+
+    const chartImg = document.getElementById('funnelChart').toDataURL('image/png');
+
+    const w = window.open('', '_blank');
+    w.document.write(`<!DOCTYPE html><html><head>
+      <meta charset="UTF-8"/>
+      <title>BD Report — ${period}</title>
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+      <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:'Inter',sans-serif;background:#fff;color:#111;padding:40px;font-size:14px}
+        h1{font-size:28px;font-weight:900;color:#7c3aed;letter-spacing:-1px;margin-bottom:4px}
+        .period{color:#64748b;font-size:13px;margin-bottom:28px}
+        .pills{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+        .pill{background:#f8f5ff;border:1px solid #e9d5ff;border-radius:12px;padding:16px;text-align:center}
+        .pill-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#9ca3af;margin-bottom:6px}
+        .pill-val{font-size:22px;font-weight:800;color:#7c3aed}
+        .pill-val.green{color:#059669} .pill-val.orange{color:#d97706}
+        .section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#9ca3af;margin:24px 0 12px}
+        table{width:100%;border-collapse:collapse}
+        th{text-align:left;padding:8px 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#9ca3af;border-bottom:2px solid #f1f5f9}
+        td{padding:10px 12px;border-bottom:1px solid #f1f5f9;color:#1e293b}
+        tr:last-child td{border-bottom:none}
+        .conv{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f8f5ff;border-radius:12px;padding:16px;margin-top:8px}
+        .ci{text-align:center;flex:1}
+        .ci-name{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#9ca3af;margin-bottom:4px}
+        .ci-val{font-size:20px;font-weight:800;color:#1e293b}
+        .ci-pct{font-size:11px;color:#7c3aed;font-weight:600}
+        .ci-arrow{color:#d1d5db;font-size:16px;flex-shrink:0}
+        .chart-img{width:100%;max-height:200px;object-fit:contain;margin-top:8px}
+        @media print{body{padding:20px}}
+      </style>
+    </head><body>
+      <h1>BD Report</h1>
+      <div class="period">Период: ${period}</div>
+
+      <div class="pills">
+        <div class="pill"><div class="pill-label">Всего сделок</div><div class="pill-val">${total}</div></div>
+        <div class="pill"><div class="pill-label">Сумма счетов</div><div class="pill-val orange">$${new Intl.NumberFormat('en-US').format(invoices)}</div></div>
+        <div class="pill"><div class="pill-label">Закрыто</div><div class="pill-val green">$${new Intl.NumberFormat('en-US').format(closed)}</div></div>
+      </div>
+
+      <div class="section-title">Сделки</div>
+      <table>
+        <thead><tr><th>Клиент</th><th>Менеджер</th><th>Сумма</th><th>Стадия</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="4" style="text-align:center;color:#9ca3af;padding:20px">Нет сделок</td></tr>'}</tbody>
+      </table>
+
+      <div class="section-title">Воронка</div>
+      <div class="conv">${convItems}</div>
+      <img class="chart-img" src="${chartImg}" />
+
+      <script>window.onload=()=>{window.print();}<\/script>
+    </body></html>`);
+    w.document.close();
+  }
 </script>
 </body>
 </html>
