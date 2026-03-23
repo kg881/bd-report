@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BD Report</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c3aed'/%3E%3Cpath d='M7 22 L12 15 L17 18 L23 9' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' fill='none' opacity='.9'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #030712;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.08);
+      --border-focus: rgba(124,58,237,0.6);
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --purple: #7c3aed;
+      --purple-light: #a78bfa;
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --orange: #f59e0b;
+      --red: #ef4444;
+      --yellow: #eab308;
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+    /* BLOBS */
+    .bg-blobs { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+    .blob { position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.15; animation: float 18s ease-in-out infinite; }
+    .blob-1 { width: 600px; height: 600px; background: #7c3aed; top: -200px; left: -100px; }
+    .blob-2 { width: 500px; height: 500px; background: #06b6d4; top: 40%; right: -150px; animation-delay: -6s; }
+    .blob-3 { width: 400px; height: 400px; background: #10b981; bottom: -100px; left: 30%; animation-delay: -12s; }
+    @keyframes float {
+      0%,100% { transform: translate(0,0) scale(1); }
+      33% { transform: translate(40px,-30px) scale(1.05); }
+      66% { transform: translate(-20px,20px) scale(0.97); }
+    }
+
+    /* LAYOUT */
+    .page { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 60px 20px 80px; }
+
+    /* HEADER */
+    .header { text-align: center; margin-bottom: 48px; }
+    .header-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(124,58,237,0.15); border: 1px solid rgba(124,58,237,0.3);
+      border-radius: 100px; padding: 6px 16px; font-size: 0.75rem; font-weight: 600;
+      color: var(--purple-light); letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 20px;
+    }
+    .header h1 {
+      font-size: clamp(2rem, 5vw, 3rem); font-weight: 900; letter-spacing: -1.5px; line-height: 1.1;
+      background: linear-gradient(135deg, #fff 0%, #a78bfa 50%, #06b6d4 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .header-meta { margin-top: 12px; color: var(--muted); font-size: 0.9rem; }
+    .header-meta span { color: var(--purple-light); font-weight: 600; }
+
+    /* CARDS */
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 28px 28px; margin-bottom: 16px;
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      transition: border-color 0.3s;
+    }
+    .card-title {
+      font-size: 0.7rem; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 20px;
+    }
+
+    /* SUMMARY PILLS */
+    .pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 520px) { .pills { grid-template-columns: 1fr 1fr; } }
+    .pill {
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; text-align: center;
+      transition: background 0.2s;
+    }
+    .pill:hover { background: rgba(255,255,255,0.07); }
+    .pill-label { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 6px; }
+    .pill-val { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.5px; }
+
+    /* FORM */
+    .form-grid { display: grid; grid-template-columns: 2fr 1.5fr 1.5fr 1.8fr auto; gap: 10px; align-items: end; }
+    @media (max-width: 680px) { .form-grid { grid-template-columns: 1fr 1fr; } }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.73rem; font-weight: 600; color: var(--muted); }
+    .field input, .field select {
+      background: rgba(255,255,255,0.05); border: 1.5px solid var(--border);
+      border-radius: 12px; padding: 11px 14px; font-size: 0.9rem;
+      font-family: 'Inter', sans-serif; font-weight: 500; color: var(--text);
+      outline: none; transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; width: 100%;
+    }
+    .field select option { background: #1e1b4b; color: var(--text); }
+    .field input::placeholder { color: #374151; }
+    .field input:focus, .field select:focus {
+      border-color: var(--border-focus); background: rgba(124,58,237,0.06);
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.1);
+    }
+
+    .btn-add {
+      padding: 11px 20px; background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      border: none; border-radius: 12px; color: white; font-family: 'Inter', sans-serif;
+      font-size: 0.9rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+      transition: opacity 0.2s, transform 0.15s; height: 44px;
+    }
+    .btn-add:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-add:active { transform: translateY(0); }
+
+    /* DEALS TABLE */
+    .table-wrap { overflow-x: auto; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    thead th {
+      text-align: left; padding: 10px 14px; font-size: 0.68rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr { transition: background 0.15s; }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+    tbody td { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .stage-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 100px; font-size: 0.72rem; font-weight: 700;
+    }
+    .stage-active   { background: rgba(6,182,212,0.15);  color: #67e8f9; }
+    .stage-objection{ background: rgba(245,158,11,0.15); color: #fcd34d; }
+    .stage-trial    { background: rgba(124,58,237,0.15); color: #c4b5fd; }
+    .stage-invoice  { background: rgba(16,185,129,0.15); color: #6ee7b7; }
+    .stage-closed   { background: rgba(16,185,129,0.25); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+
+    .btn-del {
+      background: transparent; border: 1px solid rgba(239,68,68,0.25);
+      border-radius: 8px; color: rgba(239,68,68,0.6); padding: 5px 10px;
+      font-size: 0.78rem; cursor: pointer; transition: all 0.2s; font-family: 'Inter', sans-serif;
+    }
+    .btn-del:hover { background: rgba(239,68,68,0.1); color: #ef4444; border-color: rgba(239,68,68,0.5); }
+
+    .empty-state {
+      text-align: center; padding: 32px; color: var(--muted); font-size: 0.9rem;
+    }
+
+    /* CHART */
+    .chart-container { position: relative; height: 220px; margin-top: 4px; }
+
+    /* FUNNEL CONVERSION */
+    .conversion-row {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; margin-top: 20px;
+    }
+    .conv-item { text-align: center; flex: 1; min-width: 80px; }
+    .conv-arrow { color: var(--muted); font-size: 1.2rem; flex-shrink: 0; }
+    .conv-stage { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin-bottom: 4px; }
+    .conv-count { font-size: 1.4rem; font-weight: 800; }
+    .conv-pct { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    /* ACTION BUTTONS */
+    .actions { display: flex; gap: 10px; }
+    .btn-pdf {
+      flex: 1; padding: 14px; background: transparent; border: 1.5px solid rgba(124,58,237,0.5);
+      border-radius: 14px; color: var(--purple-light); font-family: 'Inter', sans-serif;
+      font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: background 0.2s, border-color 0.2s;
+    }
+    .btn-pdf:hover { background: rgba(124,58,237,0.12); border-color: var(--purple); }
+    .btn-clear {
+      flex: 1; padding: 14px; background: rgba(255,255,255,0.04); border: 1.5px solid var(--border);
+      border-radius: 14px; color: var(--muted); font-family: 'Inter', sans-serif;
+      font-size: 0.92rem; font-weight: 600; cursor: pointer; transition: background 0.2s, color 0.2s;
+    }
+    .btn-clear:hover { background: rgba(239,68,68,0.08); color: #ef4444; border-color: rgba(239,68,68,0.3); }
+
+    /* COLORS */
+    .clr-purple { color: var(--purple-light); }
+    .clr-cyan   { color: var(--cyan); }
+    .clr-green  { color: var(--green); }
+    .clr-orange { color: var(--orange); }
+
+    /* PRINT */
+    @media print {
+      body { background: #fff !important; color: #111 !important; }
+      .bg-blobs { display: none; }
+      .card { background: #fff !important; border: 1px solid #e2e8f0 !important; box-shadow: none !important; break-inside: avoid; }
+      .card-title { color: #64748b !important; }
+      .pill { background: #f8fafc !important; border-color: #e2e8f0 !important; }
+      .pill-label { color: #64748b !important; }
+      .pill-val { color: #1e293b !important; }
+      .header h1 { -webkit-text-fill-color: #7c3aed !important; }
+      .header-meta, .header-meta span { color: #64748b !important; -webkit-text-fill-color: #64748b !important; }
+      .header-badge { background: #f3f4f6 !important; color: #7c3aed !important; border-color: #d1d5db !important; }
+      thead th { color: #64748b !important; }
+      tbody td { color: #1e293b !important; }
+      .stage-badge { border: 1px solid #e2e8f0; color: #374151 !important; background: #f8fafc !important; }
+      .conv-stage { color: #64748b !important; }
+      .conv-count { color: #1e293b !important; }
+      .conv-pct { color: #64748b !important; }
+      .conv-arrow { color: #d1d5db !important; }
+      .btn-add, .btn-del, .actions, .form-grid { display: none !important; }
+      .empty-state { color: #64748b !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="bg-blobs">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-badge">📈 BD Department</div>
+    <h1>BD Report</h1>
+    <div class="header-meta" id="period-label">Период: <span id="month-label">—</span></div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="card">
+    <div class="card-title">Сводка</div>
+    <div class="pills">
+      <div class="pill">
+        <div class="pill-label">Всего сделок</div>
+        <div class="pill-val clr-purple" id="s-total">0</div>
+      </div>
+      <div class="pill">
+        <div class="pill-label">Сумма счетов</div>
+        <div class="pill-val clr-orange" id="s-invoices">$0</div>
+      </div>
+      <div class="pill">
+        <div class="pill-label">Закрыто</div>
+        <div class="pill-val clr-green" id="s-closed">$0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD DEAL -->
+  <div class="card">
+    <div class="card-title">Добавить сделку</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Клиент</label>
+        <input type="text" id="f-client" placeholder="Название компании" />
+      </div>
+      <div class="field">
+        <label>Менеджер</label>
+        <input type="text" id="f-manager" placeholder="Имя" />
+      </div>
+      <div class="field">
+        <label>Сумма, $</label>
+        <input type="number" id="f-amount" placeholder="0" min="0" />
+      </div>
+      <div class="field">
+        <label>Стадия</label>
+        <select id="f-stage">
+          <option value="active">Активная</option>
+          <option value="objection">Возражение</option>
+          <option value="trial">Триал</option>
+          <option value="invoice">Счёт</option>
+          <option value="closed">Закрыта</option>
+        </select>
+      </div>
+      <button class="btn-add" onclick="addDeal()">+ Добавить</button>
+    </div>
+  </div>
+
+  <!-- DEALS TABLE -->
+  <div class="card">
+    <div class="card-title">Сделки</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Клиент</th>
+            <th>Менеджер</th>
+            <th>Сумма</th>
+            <th>Стадия</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="deals-body"></tbody>
+      </table>
+      <div class="empty-state" id="empty-state">Сделок пока нет — добавь первую выше</div>
+    </div>
+  </div>
+
+  <!-- FUNNEL -->
+  <div class="card">
+    <div class="card-title">Воронка продаж</div>
+    <div class="chart-container">
+      <canvas id="funnelChart"></canvas>
+    </div>
+    <div class="conversion-row" id="conv-row"></div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="card">
+    <div class="actions">
+      <button class="btn-pdf" onclick="window.print()">⬇ Скачать PDF</button>
+      <button class="btn-clear" onclick="clearAll()">🗑 Очистить всё</button>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+  const STAGES = [
+    { key: 'active',    label: 'Активная',   cls: 'stage-active',    color: 'rgba(6,182,212,0.7)',   border: '#06b6d4' },
+    { key: 'objection', label: 'Возражение', cls: 'stage-objection', color: 'rgba(245,158,11,0.7)',  border: '#f59e0b' },
+    { key: 'trial',     label: 'Триал',      cls: 'stage-trial',     color: 'rgba(124,58,237,0.7)',  border: '#7c3aed' },
+    { key: 'invoice',   label: 'Счёт',       cls: 'stage-invoice',   color: 'rgba(16,185,129,0.6)',  border: '#10b981' },
+    { key: 'closed',    label: 'Закрыта',    cls: 'stage-closed',    color: 'rgba(16,185,129,0.9)',  border: '#34d399' },
+  ];
+
+  let deals = JSON.parse(localStorage.getItem('bd_deals') || '[]');
+  let chart = null;
+
+  function save() { localStorage.setItem('bd_deals', JSON.stringify(deals)); }
+
+  function fmt(n) { return '$' + new Intl.NumberFormat('en-US').format(n); }
+
+  function addDeal() {
+    const client  = document.getElementById('f-client').value.trim();
+    const manager = document.getElementById('f-manager').value.trim();
+    const amount  = parseFloat(document.getElementById('f-amount').value) || 0;
+    const stage   = document.getElementById('f-stage').value;
+
+    if (!client) { shake(document.getElementById('f-client')); return; }
+
+    deals.push({ id: Date.now(), client, manager, amount, stage });
+    save();
+    render();
+
+    document.getElementById('f-client').value = '';
+    document.getElementById('f-manager').value = '';
+    document.getElementById('f-amount').value = '';
+    document.getElementById('f-client').focus();
+  }
+
+  function deleteDeal(id) {
+    deals = deals.filter(d => d.id !== id);
+    save();
+    render();
+  }
+
+  function clearAll() {
+    if (!confirm('Очистить все сделки?')) return;
+    deals = [];
+    save();
+    render();
+  }
+
+  function render() {
+    // Summary
+    const total   = deals.length;
+    const invoices = deals.filter(d => d.stage === 'invoice').reduce((s, d) => s + d.amount, 0);
+    const closed   = deals.filter(d => d.stage === 'closed').reduce((s, d) => s + d.amount, 0);
+    document.getElementById('s-total').textContent    = total;
+    document.getElementById('s-invoices').textContent = fmt(invoices);
+    document.getElementById('s-closed').textContent   = fmt(closed);
+
+    // Table
+    const tbody = document.getElementById('deals-body');
+    const empty = document.getElementById('empty-state');
+    tbody.innerHTML = '';
+    empty.style.display = deals.length ? 'none' : 'block';
+
+    deals.slice().reverse().forEach(d => {
+      const st = STAGES.find(s => s.key === d.stage);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="font-weight:600">${esc(d.client)}</td>
+        <td style="color:#94a3b8">${esc(d.manager || '—')}</td>
+        <td style="font-weight:700;color:#f1f5f9">${fmt(d.amount)}</td>
+        <td><span class="stage-badge ${st.cls}">${st.label}</span></td>
+        <td><button class="btn-del" onclick="deleteDeal(${d.id})">✕</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    // Chart
+    const counts  = STAGES.map(s => deals.filter(d => d.stage === s.key).length);
+    const amounts = STAGES.map(s => deals.filter(d => d.stage === s.key).reduce((a, d) => a + d.amount, 0));
+
+    if (chart) chart.destroy();
+    Chart.defaults.color = '#64748b';
+    Chart.defaults.font.family = 'Inter';
+    chart = new Chart(document.getElementById('funnelChart'), {
+      type: 'bar',
+      data: {
+        labels: STAGES.map(s => s.label),
+        datasets: [{
+          label: 'Количество сделок',
+          data: counts,
+          backgroundColor: STAGES.map(s => s.color),
+          borderColor: STAGES.map(s => s.border),
+          borderWidth: 1.5,
+          borderRadius: 8,
+          borderSkipped: false,
+          yAxisID: 'y',
+        }, {
+          label: 'Сумма ($)',
+          data: amounts,
+          type: 'line',
+          borderColor: 'rgba(167,139,250,0.7)',
+          backgroundColor: 'rgba(167,139,250,0.1)',
+          borderWidth: 2,
+          pointBackgroundColor: '#a78bfa',
+          pointRadius: 4,
+          tension: 0.4,
+          fill: true,
+          yAxisID: 'y1',
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16, usePointStyle: true } },
+          tooltip: {
+            callbacks: {
+              label: ctx => ctx.datasetIndex === 0
+                ? `Сделок: ${ctx.raw}`
+                : `Сумма: $${new Intl.NumberFormat('en-US').format(ctx.raw)}`
+            }
+          }
+        },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#94a3b8', font: { weight: '600' } } },
+          y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b' }, position: 'left' },
+          y1: { grid: { display: false }, ticks: { color: '#64748b', callback: v => '$' + v }, position: 'right' }
+        }
+      }
+    });
+
+    // Conversion row
+    const row = document.getElementById('conv-row');
+    row.innerHTML = '';
+    STAGES.forEach((s, i) => {
+      const count = counts[i];
+      const prev  = i > 0 ? counts[i - 1] : null;
+      const pct   = prev ? (prev > 0 ? Math.round(count / prev * 100) : 0) : null;
+
+      if (i > 0) {
+        const arrow = document.createElement('div');
+        arrow.className = 'conv-arrow';
+        arrow.textContent = '→';
+        row.appendChild(arrow);
+      }
+
+      const item = document.createElement('div');
+      item.className = 'conv-item';
+      item.innerHTML = `
+        <div class="conv-stage">${s.label}</div>
+        <div class="conv-count">${count}</div>
+        ${pct !== null ? `<div class="conv-pct">${pct}%</div>` : ''}
+      `;
+      row.appendChild(item);
+    });
+
+    // Period
+    const now = new Date();
+    document.getElementById('month-label').textContent =
+      now.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+  }
+
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  function shake(el) {
+    el.style.animation = 'none'; el.offsetHeight;
+    el.style.animation = 'shake 0.4s ease';
+    setTimeout(() => el.style.animation = '', 400);
+  }
+
+  // Enter to add
+  ['f-client','f-manager','f-amount','f-stage'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') addDeal(); });
+  });
+
+  const style = document.createElement('style');
+  style.textContent = `@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}`;
+  document.head.appendChild(style);
+
+  render();
+</script>
+</body>
+</html>
